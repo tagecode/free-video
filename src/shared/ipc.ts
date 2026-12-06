@@ -12,6 +12,8 @@ import type {
   ParseLineInput,
   PlayResult,
   PlayerStatus,
+  ProxyTestInput,
+  ProxyTestResult,
   Rect,
   Settings,
   UpdateStatus
@@ -25,6 +27,8 @@ export interface IpcContract {
 
   'settings:get': () => Settings
   'settings:patch': (patch: Partial<Settings>) => Settings
+  // 用当前模式与地址发一次真实请求，设置页据此提示代理是否可用
+  'settings:test-proxy': (input: ProxyTestInput) => ProxyTestResult
 
   'lines:list': () => ParseLine[]
   'lines:upsert': (input: ParseLineInput) => ParseLine

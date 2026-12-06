@@ -12,6 +12,8 @@ import type {
   ParseLineInput,
   PlayResult,
   PlayerStatus,
+  ProxyTestInput,
+  ProxyTestResult,
   Rect,
   Settings,
   UpdateStatus
@@ -28,6 +30,7 @@ export interface AppApi {
   settings: {
     get: () => Promise<Settings>
     patch: (patch: Partial<Settings>) => Promise<Settings>
+    testProxy: (input: ProxyTestInput) => Promise<ProxyTestResult>
   }
   window: {
     // 主进程拦截关闭后广播，由页面弹出应用内询问框

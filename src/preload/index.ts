@@ -17,7 +17,8 @@ const api: AppApi = {
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
-    patch: (patch) => ipcRenderer.invoke('settings:patch', patch)
+    patch: (patch) => ipcRenderer.invoke('settings:patch', patch),
+    testProxy: (input) => ipcRenderer.invoke('settings:test-proxy', input)
   },
   window: {
     onCloseRequest: (callback) => subscribe<null>(NOTIFY.closeRequest, () => callback()),

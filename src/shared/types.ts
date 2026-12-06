@@ -1,4 +1,4 @@
-import type { ParseLine } from './schemas'
+import type { ParseLine, Settings } from './schemas'
 
 export type {
   BuiltinLine,
@@ -83,4 +83,17 @@ export interface UpdateStatus {
   version?: string
   percent?: number
   message?: string
+}
+
+export interface ProxyTestInput {
+  mode: Settings['proxyMode']
+  /** manual 模式下要测试的地址，其他模式忽略 */
+  url: string
+}
+
+export interface ProxyTestResult {
+  ok: boolean
+  latencyMs?: number
+  status?: number
+  error?: string
 }

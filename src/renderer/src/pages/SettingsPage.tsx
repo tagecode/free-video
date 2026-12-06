@@ -5,7 +5,13 @@ import {
   LICENSE_URL,
   PROJECT_URL
 } from '@shared/constants'
-import type { AppInfo, Settings, UpdateStatus } from '@shared/types'
+import {
+  PROXY_TEST_TIMEOUT_MS,
+  PROXY_TEST_URL,
+  normalizeProxyUrl,
+  proxyUrlError
+} from '@shared/proxy'
+import type { AppInfo, ProxyTestResult, Settings, UpdateStatus } from '@shared/types'
 import { useEffect, useState } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -28,6 +34,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
+import { cn, errorMessage } from '@/lib/utils'
 import { useLinesStore } from '@/store/lines'
 import { useSettingsStore } from '@/store/settings'
 
@@ -65,6 +72,13 @@ export function SettingsPage(): React.JSX.Element {
   const [disclaimerOpen, setDisclaimerOpen] = useState(false)
   const [clearStep, setClearStep] = useState<0 | 1 | 2>(0)
   const [dataMessage, setDataMessage] = useState<string | null>(null)
+  // 代理地址改成显式保存：输入过程只改草稿（null 表示没有未保存的修改），
+  // 保存后才写回主进程并应用到会话
+  const [proxyDraft, setProxyDraft] = useState<string | null>(null)
+  const [proxySaving, setProxySaving] = useState(false)
+  const [proxySaved, setProxySaved] = useState(false)
+  const [proxyTesting, setProxyTesting] = useState(false)
+  const [proxyTest, setProxyTest] = useState<ProxyTestResult | null>(null)
 
   useEffect(() => {
     void api.app.info().then(setInfo)
@@ -86,6 +100,57 @@ export function SettingsPage(): React.JSX.Element {
     useLinesStore.setState({ lines: result.lines, error: null })
     setClearStep(0)
     setDataMessage('已清空设置、线路、历史和收藏')
+    setProxyDraft(null)
+    setProxySaved(false)
+    setProxyTest(null)
+  }
+
+  const proxyValue = proxyDraft ?? settings.proxyUrl
+  const proxyDirty =
+    proxyDraft !== null && normalizeProxyUrl(proxyDraft) !== normalizeProxyUrl(settings.proxyUrl)
+  const proxyInvalid = proxyValue.trim() ? proxyUrlError(proxyValue) : null
+  const proxyHint = proxyInvalid
+    ? { tone: 'error' as const, text: proxyInvalid }
+    : proxySaving
+      ? { tone: 'muted' as const, text: '保存中…' }
+      : proxySaved
+        ? { tone: 'ok' as const, text: '已保存，立即作用于主界面与播放器' }
+        : proxyDirty
+          ? { tone: 'muted' as const, text: '有未保存的修改，点保存或按回车生效' }
+          : settings.proxyUrl
+            ? { tone: 'muted' as const, text: `当前生效：${settings.proxyUrl}` }
+            : { tone: 'muted' as const, text: '留空时按系统代理处理' }
+
+  const saveProxy = async (): Promise<void> => {
+    if (!proxyDirty || proxyInvalid) return
+    setProxySaving(true)
+    try {
+      await patch({ proxyUrl: normalizeProxyUrl(proxyValue) })
+      const { error } = useSettingsStore.getState()
+      if (!error) {
+        setProxyDraft(null)
+        setProxySaved(true)
+      }
+    } finally {
+      setProxySaving(false)
+    }
+  }
+
+  const testProxy = async (): Promise<void> => {
+    setProxyTesting(true)
+    setProxyTest(null)
+    try {
+      setProxyTest(
+        await api.settings.testProxy({
+          mode: settings.proxyMode,
+          url: settings.proxyMode === 'manual' ? proxyValue.trim() : ''
+        })
+      )
+    } catch (error) {
+      setProxyTest({ ok: false, error: errorMessage(error) })
+    } finally {
+      setProxyTesting(false)
+    }
   }
 
   const checkUpdate = async (): Promise<void> => {
@@ -95,7 +160,7 @@ export function SettingsPage(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto p-6">
-      <PageHeader title="设置" description="修改后立即生效并持久化到本地" />
+      <PageHeader title="设置" description="修改后立即生效并持久化；代理地址需点保存或按回车" />
 
       <section className="rounded-2xl border border-border/70 bg-card/50 px-4 py-2 backdrop-blur">
         <h2 className="pt-2 text-xs font-medium text-muted-foreground">外观</h2>
@@ -216,7 +281,10 @@ export function SettingsPage(): React.JSX.Element {
         <Row title="代理模式" description="作用于主界面与播放器会话">
           <Select
             value={settings.proxyMode}
-            onValueChange={(value) => set('proxyMode', value as Settings['proxyMode'])}
+            onValueChange={(value) => {
+              set('proxyMode', value as Settings['proxyMode'])
+              setProxyTest(null)
+            }}
           >
             <SelectTrigger className="w-36">
               <SelectValue />
@@ -240,14 +308,92 @@ export function SettingsPage(): React.JSX.Element {
         {settings.proxyMode === 'manual' && (
           <>
             <Separator />
-            <Row title="代理地址" description="例如 http://127.0.0.1:7890">
-              <Input
-                className="w-64"
-                value={settings.proxyUrl}
-                onChange={(event) => set('proxyUrl', event.target.value)}
-              />
-            </Row>
+            <div className="py-3">
+              <div className="flex items-center justify-between gap-6">
+                <div className="min-w-0">
+                  <p className="text-sm">代理地址</p>
+                  <p className="text-xs text-muted-foreground">
+                    支持 http://、https://、socks4://、socks5://，例如 http://127.0.0.1:7890
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Input
+                    className={cn(
+                      'w-64',
+                      proxyInvalid &&
+                        'border-destructive focus-visible:border-destructive focus-visible:ring-destructive/30'
+                    )}
+                    placeholder="http://127.0.0.1:7890"
+                    aria-invalid={Boolean(proxyInvalid)}
+                    value={proxyValue}
+                    onChange={(event) => {
+                      setProxyDraft(event.target.value)
+                      setProxySaved(false)
+                      setProxyTest(null)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void saveProxy()
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!proxyDirty || proxySaving || Boolean(proxyInvalid)}
+                    onClick={() => void saveProxy()}
+                  >
+                    {proxySaving ? '保存中…' : '保存'}
+                  </Button>
+                </div>
+              </div>
+              <p
+                aria-live="polite"
+                className={cn(
+                  'mt-1.5 text-xs',
+                  proxyHint.tone === 'error' && 'text-destructive',
+                  proxyHint.tone === 'ok' && 'text-emerald-600 dark:text-emerald-400',
+                  proxyHint.tone === 'muted' && 'text-muted-foreground'
+                )}
+              >
+                {proxyHint.text}
+              </p>
+            </div>
           </>
+        )}
+        <Separator />
+        <Row
+          title="连接测试"
+          description={
+            settings.proxyMode === 'manual'
+              ? `经填写的代理访问 ${PROXY_TEST_URL}，${PROXY_TEST_TIMEOUT_MS / 1000} 秒超时`
+              : settings.proxyMode === 'none'
+                ? `不使用代理直接访问 ${PROXY_TEST_URL}，${PROXY_TEST_TIMEOUT_MS / 1000} 秒超时`
+                : `经系统代理访问 ${PROXY_TEST_URL}，${PROXY_TEST_TIMEOUT_MS / 1000} 秒超时`
+          }
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={
+              proxyTesting ||
+              (settings.proxyMode === 'manual' && (!proxyValue.trim() || Boolean(proxyInvalid)))
+            }
+            onClick={() => void testProxy()}
+          >
+            {proxyTesting ? '测试中…' : '测试'}
+          </Button>
+        </Row>
+        {proxyTest && (
+          <p
+            aria-live="polite"
+            className={cn(
+              'pb-3 text-xs',
+              proxyTest.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
+            )}
+          >
+            {proxyTest.ok
+              ? `连接成功，耗时 ${proxyTest.latencyMs ?? 0} ms`
+              : `连接失败：${proxyTest.error ?? '未知错误'}`}
+          </p>
         )}
       </section>
 
