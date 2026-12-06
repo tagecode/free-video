@@ -2,5 +2,11 @@
   { "id": "builtin-00", "name": "线路 OK", "endpoint": "https://video.isyour.love/player/getplayer?url=", "joinMode": "prefix" },
   { "id": "builtin-01", "name": "无广告视频解析", "endpoint": "https://jx.m3u8.tv/jiexi/?url=", "joinMode": "prefix" },
   { "id": "builtin-02", "name": "直接搜片名专用", "endpoint": "https://z1.m1907.top/?jx=", "joinMode": "prefix" },
-  { "id": "builtin-03", "name": "线路一", "endpoint": "https://bd.jx.cn/?url=", "joinMode": "prefix" }
+  { "id": "builtin-03", "name": "线路一", "endpoint": "https://bd.jx.cn/?url=", "joinMode": "prefix" },
+  { "id": "builtin-04", "name": "臻享解析", "endpoint": "https://aibox.eu.org/?url=", "joinMode": "prefix" },
+  { "id": "builtin-05", "name": "LX解析", "endpoint": "https://jx.lxyy.club/index.php?url=", "joinMode": "prefix" },
+  { "id": "builtin-06", "name": "七哥解析", "endpoint": "https://jx.202617.xyz/tv.php?url=", "joinMode": "prefix" },
+  { "id": "builtin-07", "name": "TXNP解析", "endpoint": "https://bfq.txnp.cn/player?url=", "joinMode": "prefix" },
+  { "id": "builtin-08", "name": "789解析", "endpoint": "https://jiexi.789jiexi.com/?url=", "joinMode": "prefix" },
+  { "id": "builtin-09", "name": "麒麟解析", "endpoint": "https://free.maccms.xyz/?url=", "joinMode": "prefix" }
 ]
