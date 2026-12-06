@@ -94,11 +94,43 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          # 只要 CHANGELOG.md：按文件路径取，必须关掉 cone 模式（cone 只认目录）
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v7
         with:
           pattern: dist-*
           merge-multiple: true
           path: dist
+
+      - name: 从 CHANGELOG 取出本版本的发布说明
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # 截取 "## [x.y.z]" 到下一个 "## [" 之前的小节，标题行本身不要
+          # （Release 标题已经有版本号）；顺带去掉小节首尾的空行，便于后面拼分隔线。
+          # 没有对应小节时留空，下面回退到自动生成。
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on {
+              if (!started) { if ($0 !~ /[^[:space:]]/) next; started = 1 }
+              n += 1; line[n] = $0
+              if ($0 ~ /[^[:space:]]/) last = n
+            }
+            END { for (i = 1; i <= last; i++) print line[i] }
+          ' CHANGELOG.md > notes.md
+          if [ -s notes.md ]; then
+            printf '\n---\n\n已安装旧版的客户端会在下次检查更新时自动升级到本版本。\n' >> notes.md
+            echo "使用 CHANGELOG.md 中 $version 的小节作为 Release 说明"
+          else
+            rm -f notes.md
+            echo "CHANGELOG.md 中没有 $version 小节，回退到自动生成的说明"
+          fi
+          cat notes.md 2>/dev/null || true
 
       - name: 创建或更新 Release
         env:
@@ -108,10 +140,19 @@ jobs:
           tag="$GITHUB_REF_NAME"
           repo="$GITHUB_REPOSITORY"
           ls -lh dist
-          # 这个 job 没有 checkout，gh 无法从工作目录推断仓库，必须显式指定
+          # 显式带上 --repo：不依赖工作目录推断，本地复跑这段脚本也能用
+          if [ -f notes.md ]; then
+            notes=(--notes-file notes.md)
+          else
+            notes=(--generate-notes)
+          fi
           if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
             echo "Release $tag 已存在，覆盖其中的同名附件"
             gh release upload "$tag" dist/* --clobber --repo "$repo"
+            # 重跑发布（例如补了 CHANGELOG 之后）时一并刷新说明
+            if [ -f notes.md ]; then
+              gh release edit "$tag" --notes-file notes.md --repo "$repo"
+            fi
           else
-            gh release create "$tag" dist/* --title "$tag" --generate-notes --repo "$repo"
+            gh release create "$tag" dist/* --title "$tag" "${notes[@]}" --repo "$repo"
           fi
