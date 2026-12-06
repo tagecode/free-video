@@ -6,6 +6,9 @@ directories:
 extraResources:
   - from: resources/icon.png
     to: icon.png
+  # macOS 未签名，Squirrel 无法安装更新，由这个脚本原地替换 .app
+  - from: resources/mac-update.sh
+    to: mac-update.sh
 files:
   - '!**/.vscode/*'
   - '!src/**'

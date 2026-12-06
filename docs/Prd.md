@@ -135,11 +135,11 @@
 
 ### 4.6 自动更新（P2）
 
-| 编号  | 需求       | 说明                                                                      |
-| ----- | ---------- | ------------------------------------------------------------------------- |
-| F-601 | 检查更新   | 基于 `electron-updater` + GitHub Releases，启动后静默检查 + 手动检查      |
-| F-602 | 下载与安装 | 后台下载，完成后提示"重启并安装"；Windows / macOS / Linux（AppImage）支持 |
-| F-603 | 失败降级   | 更新失败不阻塞使用，仅记录日志并提示手动前往 Releases 下载                |
+| 编号  | 需求       | 说明                                                                                                                                                                                                          |
+| ----- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F-601 | 检查更新   | 基于 `electron-updater` + GitHub Releases，启动后静默检查 + 手动检查                                                                                                                                          |
+| F-602 | 下载与安装 | 后台下载，完成后提示"安装并重启"；Windows / macOS / Linux（AppImage）支持。macOS 未签名，Squirrel.Mac 校验签名必然失败，改为下载 zip 后由 `resources/mac-update.sh` 原地替换 `.app`，失败自动回滚并打开下载页 |
+| F-603 | 失败降级   | 更新失败不阻塞使用，仅记录日志并提示手动前往 Releases 下载                                                                                                                                                    |
 
 ### 4.7 合规与提示（P0）
 
@@ -276,6 +276,7 @@ favorites.json  // 收藏
 - **产物命名**：`FreeVideo-{version}-win-{arch}.exe`、`FreeVideo-{version}-mac-{arch}.dmg`、`FreeVideo-{version}-mac-{arch}.zip`（自动更新用）、`FreeVideo-{version}-linux-x86_64.AppImage`、`FreeVideo-{version}-linux-amd64.deb`。
 - **macOS 双架构**：`mac.target` 对 `dmg` / `zip` 均声明 `arch: [x64, arm64]`，一次 `--mac` 构建产出 Intel 与 Apple Silicon 两套包（4 个产物），`latest-mac.yml` 同时登记两者，自动更新按用户机器架构各自匹配。
 - **更新源**：`electron-builder.yml` 的 `publish` 由 `generic` 改为 `provider: github`，`releaseType: release`；`electron-updater` 与之联动。
+- **macOS 更新安装**：未签名的 ad-hoc 构建过不了 Squirrel.Mac 的签名校验，因此 `autoUpdater.autoInstallOnAppQuit` 在 macOS 关闭；`update-downloaded` 拿到 `downloadedFile`（zip）后，点"安装并重启"由主进程以 detached 方式执行随包分发的 `mac-update.sh`（`extraResources` → `Contents/Resources/mac-update.sh`）：等旧进程退出 → 解压到临时目录 → 备份原 `.app` → `ditto` 替换并去隔离属性 → 重新启动；任一步失败都会回滚原包并打开 Releases 页。脚本日志写在系统临时目录的 `freevideo-update.log`。注意：1.5.1 之前的版本仍走旧的 Squirrel 流程，需要手动安装一次 1.5.1。
 - **签名**：首版 macOS 走 ad-hoc 签名（`mac.identity: '-'`），Windows 不签名（SmartScreen 提示）。ad-hoc 不是为了过 Gatekeeper，而是绕开 Apple Silicon 的结构性故障：arm64 可执行文件由 linker 预签名却没有 `CodeResources` 资源封条，整包不签会被判定"已损坏"，连"右键打开"都无法绕过。签名后用户仍会看到"无法验证开发者"，需右键 → 打开。启用 hardenedRuntime 时须在 `build/entitlements.mac.plist` 放开 `com.apple.security.cs.disable-library-validation`，否则 Electron 加载框架会被库校验拦下。
 - **接入正式证书**：通过 `CSC_LINK` / `CSC_KEY_PASSWORD` / `APPLE_ID` 等 secrets 接入 Developer ID 后，把 `mac.identity` 改为证书名（或删除该行）、`notarize` 改为 `true`，即可获得公证与双击直开体验。
 - **缓存**：`~/.cache/electron`、`~/.cache/electron-builder` 用 `actions/cache` 复用，缩短构建时间。
