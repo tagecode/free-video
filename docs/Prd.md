@@ -328,7 +328,7 @@ favorites.json  // 收藏
 
 ## 附录 A：内置线路库
 
-> 说明：内置线路随包以 `resources/lines.default.json` 发布。参考项目原样摘录的 43 条接口已于 2026-10-29 用真实渲染逐条复检，除下表外全部失效（域名停放出售、Cloudflare 拦截、404/5xx、连接超时），已从内置库移除。2026-10-30 又从 `v.vps6.cn` 的接口列表补充，同样逐条渲染复检。
+> 说明：内置线路随包以 `resources/lines.default.json` 发布。参考项目原样摘录的 43 条接口已于 2026-10-29 用真实渲染逐条复检，除下表外全部失效（域名停放出售、Cloudflare 拦截、404/5xx、连接超时），已从内置库移除。2026-10-30 又从 `v.vps6.cn` 的接口列表补充，同样逐条渲染复检。2026-12-06 按 <https://go.88lin.eu.org/vip/> 的接口列表补充第 5–10 条，这 6 条**未做渲染复检**。
 
 | #   | 名称           | 接口地址                                          | 拼接模式 | 复检结果                                            |
 | --- | -------------- | ------------------------------------------------- | -------- | --------------------------------------------------- |
@@ -336,5 +336,11 @@ favorites.json  // 收藏
 | 2   | 无广告视频解析 | `https://jx.m3u8.tv/jiexi/?url=`                  | prefix   | 可播：内层 Artplayer，video 1920×818                |
 | 3   | 直接搜片名专用 | `https://z1.m1907.top/?jx=`                       | prefix   | 可播：内层 video 1920×818，实测播放进度推进         |
 | 4   | 线路一         | `https://bd.jx.cn/?url=`                          | prefix   | 可播：三层 iframe 后落到独立播放器，video 1920×1080 |
+| 5   | 臻享解析       | `https://aibox.eu.org/?url=`                      | prefix   | 未复检（2026-12-06 按 88lin 页面收录）              |
+| 6   | LX 解析        | `https://jx.lxyy.club/index.php?url=`             | prefix   | 未复检（同上）                                      |
+| 7   | 七哥解析       | `https://jx.202617.xyz/tv.php?url=`               | prefix   | 未复检；2026-10-30 复检撞 Cloudflare 人机校验       |
+| 8   | TXNP 解析      | `https://bfq.txnp.cn/player?url=`                 | prefix   | 未复检（同上）                                      |
+| 9   | 789 解析       | `https://jiexi.789jiexi.com/?url=`                | prefix   | 未复检（同上）                                      |
+| 10  | 麒麟解析       | `https://free.maccms.xyz/?url=`                   | prefix   | 未复检；2026-10-30 复检返回"无法解析视频"           |
 
-> `v.vps6.cn` 列表中另有 5 条未收录：`jx.202617.xyz` 撞 Cloudflare 人机校验、`free.maccms.xyz` 返回"无法解析视频"、`jx.playerjy.com` 超时、`jx.xymp4.cc` 已停站、`z1.im1907.top` 内层未加载出播放器。失效条目不再留存。
+> `v.vps6.cn` 列表中另有 3 条仍未收录：`jx.playerjy.com` 超时、`jx.xymp4.cc` 已停站、`z1.im1907.top` 内层未加载出播放器。失效条目不再留存。
