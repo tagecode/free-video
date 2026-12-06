@@ -263,7 +263,8 @@ favorites.json  // 收藏
 
 - 触发：`push: tags: ['v*']`，`permissions: contents: write` 供 electron-builder 创建 Release。
 - 前置校验：tag 去掉 `v` 后必须等于 `package.json` 的 `version`，不一致直接失败。
-- 三平台矩阵同上，最后一步 `electron-builder <flag> --publish always`，`GH_TOKEN` 使用内置 `secrets.GITHUB_TOKEN`。
+- `build` job 三平台矩阵同上，各自 `electron-builder <flag> --publish never` 只出安装包并上传 artifact，再由 `publish` job 统一创建或更新 Release，避免多个 job 同时建同一个 Release 互相打断。
+- `publish` job 用 `sparse-checkout` 只取 `CHANGELOG.md`，按 tag 抽出对应版本小节写到 `notes.md`，作为 Release 正文；小节缺失时回退到 `--generate-notes`。Release 已存在时覆盖附件并刷新说明。`GH_TOKEN` 使用内置 `secrets.GITHUB_TOKEN`。
 
 > 本地复现：`pnpm build && pnpm exec electron-builder --mac --publish never`（其余平台同理）。
 > 国内网络若在打包阶段卡在下载 `dmgbuild` / `nsis` 等二进制（`Timeout awaiting 'request'`），设置 `ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/` 即可绕过，CI 位于境外无需此步。
@@ -271,6 +272,7 @@ favorites.json  // 收藏
 ### 7.2 发布约定
 
 - **版本**：SemVer，`package.json` 为唯一来源；`git tag v1.2.3` 触发发布。
+- **发布说明**：每个版本的用户可见变化记录在 `CHANGELOG.md`，`publish` job 直接取该版本小节作为 Release 正文；打 tag 前先把条目补进 CHANGELOG。
 - **产物命名**：`FreeVideo-{version}-win-{arch}.exe`、`FreeVideo-{version}-mac-{arch}.dmg`、`FreeVideo-{version}-mac-{arch}.zip`（自动更新用）、`FreeVideo-{version}-linux-x86_64.AppImage`、`FreeVideo-{version}-linux-amd64.deb`。
 - **macOS 双架构**：`mac.target` 对 `dmg` / `zip` 均声明 `arch: [x64, arm64]`，一次 `--mac` 构建产出 Intel 与 Apple Silicon 两套包（4 个产物），`latest-mac.yml` 同时登记两者，自动更新按用户机器架构各自匹配。
 - **更新源**：`electron-builder.yml` 的 `publish` 由 `generic` 改为 `provider: github`，`releaseType: release`；`electron-updater` 与之联动。
@@ -281,7 +283,7 @@ favorites.json  // 收藏
 ### 7.3 分支与提交
 
 - `main` 保护分支，PR 必须过 `lint` + `typecheck` + 三平台构建；
-- 提交遵循 Conventional Commits（`feat:` / `fix:` / `chore:`），供后续自动生成 CHANGELOG。
+- 提交遵循 Conventional Commits（`feat:` / `fix:` / `chore:`），发布说明按版本从 `CHANGELOG.md` 取用。
 
 ---
 

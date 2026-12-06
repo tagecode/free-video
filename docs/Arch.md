@@ -509,7 +509,7 @@ pnpm test         # vitest
 jobs:
   verify: # 所有 push/PR：lint + typecheck + test（ubuntu，快）
   build: # 矩阵 win/mac/linux，仅 main 分支与 tag
-  release: # tag v* → electron-builder --publish always → GitHub Release
+  release: # tag v* → 三平台分别打包上传 artifact → publish job 建 Release（正文取自 CHANGELOG.md）
 ```
 
 - 缓存 `pnpm store`、`~/.cache/electron`、`~/.cache/electron-builder`；
